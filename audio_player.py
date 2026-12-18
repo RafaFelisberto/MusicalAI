@@ -97,10 +97,9 @@ class AudioPlayer:
             raise ValueError("duration must be > 0")
 
         volume = self._clamp(volume if volume is not None else self.default_volume, 0.0, 1.0)
-        num_samples = int(self.sample_rate * duration)
-        attack_samples = int(self.sample_rate * max(0.0, attack))
-        release_samples = int(self.sample_rate * max(0.0, release))
-        sustain_samples = max(0, num_samples - attack_samples - release_samples)
+        num_samples = max(1, int(self.sample_rate * duration))
+        attack_samples = min(num_samples, int(self.sample_rate * max(0.0, attack)))
+        release_samples = min(num_samples, int(self.sample_rate * max(0.0, release)))
 
         # Generate raw floating samples in range [-1, 1]
         twopi_f_div_sr = 2.0 * math.pi * freq / self.sample_rate
@@ -211,8 +210,8 @@ class AudioPlayer:
 # FastAPI Router (optional)
 # ---------------------------
 
-BASE_AUDIO_DIR = Path("static") / "audio"
-BASE_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+BASE_AUDIO_DIR = Path(__file__).resolve().parent / "static" / "audio"
+
 
 def _safe_join(base: Path, *paths: str) -> Path:
     """Join and ensure the result stays within `base`."""
@@ -321,7 +320,7 @@ if APIRouter is not None:
 
     @router.get("/tone")
     def synth_tone(
-        freq: float = Query(..., gt=0, description="Frequency in Hz"),
+        freq: float = Query(..., gt=0, le=20000, description="Frequency in Hz"),
         duration: float = Query(1.0, gt=0, le=10.0),
         waveform: str = Query("sine", pattern="^(sine|square|triangle|saw)$"),
         volume: float = Query(0.8, ge=0.0, le=1.0),
